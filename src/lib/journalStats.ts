@@ -1,7 +1,10 @@
-// Numbers for the journal book's month openers and closing summary
-// (components/journalPrint). Pure, so tests can check them.
+// Numbers for the month and year pages (components/stats) and the journal
+// book's month openers and closing summary (components/journalPrint).
+// Pure, so tests can check them.
 
-/** What the stats need from a day (journalBook.ts fills it in). */
+import type { HabitItem } from './habits'
+
+/** What the stats need from a day (`statDayOf` in journalStatDays.ts fills it in). */
 export type StatDay = {
   day: string
   recorded: boolean
@@ -74,6 +77,55 @@ export function periodStats(days: StatDay[]): PeriodStats {
   }
   if (stats.energyDays) stats.energyAvg = energySum / stats.energyDays
   return stats
+}
+
+/**
+ * Recorded days in a row that end on the last day. A last day that isn't
+ * recorded (today, not written yet) doesn't break the run.
+ */
+export function currentStreak(days: StatDay[]): number {
+  let i = days.length - 1
+  if (i >= 0 && !days[i].recorded) i--
+  let run = 0
+  while (i >= 0 && days[i].recorded) {
+    run++
+    i--
+  }
+  return run
+}
+
+export type HabitRate = {
+  id: number
+  ticks: number
+  /** Ticks the weekly target asks for over the days the habit existed. */
+  expected: number
+  /** ticks / expected; null when the habit had no days in the period. */
+  share: number | null
+}
+
+/**
+ * How often each habit was done against its weekly target. A habit counts
+ * from the day it was added (or its first tick, if earlier); an archived one
+ * up to its last tick, since it stopped being asked for after that.
+ */
+export function habitRates(habits: Pick<HabitItem, 'id' | 'weeklyTarget' | 'active' | 'since'>[], days: StatDay[]): HabitRate[] {
+  return habits.map((h) => {
+    let first = -1
+    let last = -1
+    let ticks = 0
+    days.forEach((d, i) => {
+      const ticked = d.habits.includes(h.id)
+      if (first < 0 && (ticked || d.day >= h.since)) first = i
+      if (ticked) {
+        ticks++
+        last = i
+      }
+    })
+    const end = h.active ? days.length - 1 : last
+    const span = first < 0 || end < first ? 0 : end - first + 1
+    const expected = (span / 7) * h.weeklyTarget
+    return { id: h.id, ticks, expected, share: expected > 0 ? ticks / expected : null }
+  })
 }
 
 /** "12.5 小時" or "45 分鐘". */

@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { daysInMonth, formatWeekRange, isoWeek, weekdayLabel, addDays, weekStart } from '@/lib/day'
 import type { HabitItem } from '@/lib/habits'
 import type { BookDay, BookWeek, JournalBookData } from '@/lib/journalBook'
-import { formatMinutes, percent, periodStats } from '@/lib/journalStats'
+import { formatMinutes, habitRates, percent, periodStats } from '@/lib/journalStats'
 import { TOEFL_SKILLS, labelOf } from '@/lib/options'
 import { BarChart, DayGrid, LineChart, ShareBars } from './BookCharts'
 import { Blocks, CheckBox, type BlockContext } from './BookBlocks'
@@ -557,7 +557,6 @@ function Summary({ data, shared }: { data: JournalBookData; shared: Shared }) {
       monthLabel: monthStart ? short(monthStart.slice(0, 7)) : monday && day <= options.from && addDays(day, 6) >= options.from ? short(options.from.slice(0, 7)) : undefined,
     })
   }
-  const weeksInRange = s.days / 7
   return (
     <section className="bk-summary" id="summary">
       <h2 className="bk-heading">
@@ -593,14 +592,11 @@ function Summary({ data, shared }: { data: JournalBookData; shared: Shared }) {
         <Fig title="習慣達成率（對照每週目標）">
           <ShareBars
             width={shared.width}
-            items={shared.habits.map((h) => {
-              const ticks = s.habitTicks[h.id] ?? 0
-              return {
-                label: h.name,
-                share: ticks / Math.max(1, weeksInRange * h.weeklyTarget),
-                note: `${ticks} 次`,
-              }
-            })}
+            items={habitRates(shared.habits, days).map((r, i) => ({
+              label: shared.habits[i].name,
+              share: r.share ?? 0,
+              note: `${r.ticks} 次`,
+            }))}
           />
         </Fig>
       )}

@@ -1,14 +1,14 @@
 import 'server-only'
 import type { Idea, Journal } from '@/payload-types'
-import { blocksToText, countWords, isBlankDocument } from './blocks'
-import { isRecordedLog } from './dailyLog'
+import { isBlankDocument } from './blocks'
 import { DAY_PARTS, cleanPlanItems, type PlanItem } from './dayParts'
 import { addDays, monthOf, weekStart } from './day'
 import type { HabitItem } from './habits'
 import { daysOf, type BookOptions } from './journalPrint'
-import { countImages, type StatDay } from './journalStats'
+import { statDayOf } from './journalStatDays'
+import type { StatDay } from './journalStats'
 import type { ToeflSkill } from './options'
-import { getHabits, getJournal, getLogsBetween, habitIdsOf, habitsForPeriod } from './queries'
+import { getHabits, getJournal, getLogsBetween, habitsForPeriod } from './queries'
 import type { Session } from './session'
 import type { TaskStatus } from './tasks'
 
@@ -126,27 +126,16 @@ export async function loadJournalBook(session: Session, options: BookOptions): P
   const days: BookDay[] = allDays.map((day) => {
     const log = logOf.get(day)
     const tasks = tasksOf.get(day) ?? []
-    const counted = tasks.filter((t) => t.status !== 'migrated')
-    const note = doc(log?.note)
     return {
-      day,
-      recorded: log ? isRecordedLog(log) : false,
-      energy: log?.energy ?? null,
-      habits: habitIdsOf(log),
-      toeflMinutes: log?.toeflMinutes ?? 0,
+      ...statDayOf(day, log, tasks),
       toeflSkills: log?.toeflSkills ?? [],
-      themeMinutes: log?.themeMinutes ?? 0,
-      tasksDone: counted.filter((t) => t.status === 'done').length,
-      tasksTotal: counted.length,
-      words: note ? countWords(blocksToText(note)).words : 0,
-      photos: countImages(note) + tasks.reduce((n, t) => n + countImages(t.body), 0),
       parts: log
         ? DAY_PARTS.map((p) => ({
             label: p.label,
             items: cleanPlanItems(log[p.key]).filter((i) => i.text.trim()),
           })).filter((p) => p.items.length)
         : [],
-      note,
+      note: doc(log?.note),
       tasks,
     }
   })

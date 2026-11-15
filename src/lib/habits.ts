@@ -25,4 +25,6 @@ export type HabitItem = {
   icon: HabitIconKey
   weeklyTarget: number
   active: boolean
+  /** Day the habit was added (Taiwan, 04:00 boundary); completion rates count from here. */
+  since: string
 }

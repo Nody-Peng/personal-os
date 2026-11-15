@@ -3,9 +3,10 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { JournalCover } from '@/components/books/BookCover'
 import { ExportJournalButton } from '@/components/journalPrint/ExportJournalButton'
+import { YearStats } from '@/components/stats/YearStats'
 import { addDays, daysInMonth, logicalDay, weekStart } from '@/lib/day'
-import { isRecordedLog } from '@/lib/dailyLog'
-import { getImportantTasks, getJournal, getLogsBetween } from '@/lib/queries'
+import { loadStatDays } from '@/lib/journalStatDays'
+import { getJournal } from '@/lib/queries'
 import { requireSession } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
@@ -26,20 +27,14 @@ export default async function YearPage({ params }: Props) {
   const session = await requireSession(`/journal/${year}`)
   const today = logicalDay()
 
-  const [journal, logs, important] = await Promise.all([
+  const yearEnd = `${year}-12-31`
+  const [journal, { days: statDays, habits }] = await Promise.all([
     getJournal(session, year),
-    getLogsBetween(session, `${year}-01-01`, `${year}-12-31`),
-    getImportantTasks(session, `${year}-01-01`, `${year}-12-31`),
+    // Up to today: the year's numbers count the days that have come.
+    loadStatDays(session, `${year}-01-01`, yearEnd < today ? yearEnd : today),
   ])
-  const logged = new Set(logs.filter(isRecordedLog).map((l) => l.date))
-  const importantByDay = new Map<string, { done: number; total: number }>()
-  for (const t of important) {
-    if (!t.day || t.status === 'migrated') continue
-    const entry = importantByDay.get(t.day) ?? { done: 0, total: 0 }
-    entry.total += 1
-    if (t.status === 'done') entry.done += 1
-    importantByDay.set(t.day, entry)
-  }
+  const logged = new Set(statDays.filter((d) => d.recorded).map((d) => d.day))
+  const importantByDay = new Map(statDays.map((d) => [d.day, { done: d.tasksDone, total: d.tasksTotal }]))
 
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
 
@@ -133,6 +128,13 @@ export default async function YearPage({ params }: Props) {
           <span className="size-2.5 rounded-[3px] bg-accent" /> 今天
         </span>
       </p>
+
+      <section className="card rise mt-8 p-5 md:p-6" style={{ '--i': 4 } as React.CSSProperties}>
+        <h2 className="text-sm font-semibold tracking-wide text-ink-strong">年度統整</h2>
+        <div className="mt-4">
+          <YearStats year={year} days={statDays} habits={habits} today={today} />
+        </div>
+      </section>
     </>
   )
 }

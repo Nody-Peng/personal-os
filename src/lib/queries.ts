@@ -3,7 +3,7 @@ import type { DailyLog, Idea, Journal, MonthlyNote, Setting, ToeflScore, WeeklyR
 import type { HabitIconKey, HabitItem } from './habits'
 import { toTaskItem, type TaskItem } from './taskItems'
 import { isRecordedLog } from './dailyLog'
-import { addDays, daysBetween } from './day'
+import { addDays, daysBetween, logicalDay } from './day'
 import type { Session } from './session'
 
 export type ResolvedSettings = {
@@ -239,6 +239,7 @@ export async function getHabits({ payload, user }: Session, includeArchived = fa
     icon: h.icon as HabitIconKey,
     weeklyTarget: h.weeklyTarget,
     active: h.active ?? true,
+    since: logicalDay(new Date(h.createdAt)),
   }))
 }
 

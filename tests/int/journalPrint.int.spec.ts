@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_BOOK_DAYS, bookQuery, daysOf, parseBookOptions } from '@/lib/journalPrint'
-import { countImages, formatMinutes, periodStats, type StatDay } from '@/lib/journalStats'
+import { statDayOf } from '@/lib/journalStatDays'
+import { countImages, currentStreak, formatMinutes, habitRates, periodStats, type StatDay } from '@/lib/journalStats'
+import type { DailyLog } from '@/payload-types'
 
 const day = (date: string, patch: Partial<StatDay> = {}): StatDay => ({
   day: date,
@@ -77,6 +79,68 @@ describe('periodStats', () => {
 
   it('has no average energy without scores', () => {
     expect(periodStats([day('2026-03-01')]).energyAvg).toBeNull()
+  })
+})
+
+describe('currentStreak', () => {
+  it('counts the run that ends on the last day, letting an unwritten today pass', () => {
+    const run = [day('2026-03-01', { recorded: true }), day('2026-03-02'), day('2026-03-03', { recorded: true }), day('2026-03-04', { recorded: true })]
+    expect(currentStreak(run)).toBe(2)
+    expect(currentStreak([...run, day('2026-03-05')])).toBe(2)
+    expect(currentStreak([...run, day('2026-03-05'), day('2026-03-06')])).toBe(0)
+    expect(currentStreak([])).toBe(0)
+  })
+})
+
+describe('habitRates', () => {
+  const fortnight = Array.from({ length: 14 }, (_, i) => day(`2026-03-${String(i + 1).padStart(2, '0')}`))
+  const tick = (days: StatDay[], id: number, dates: number[]) => days.map((d, i) => (dates.includes(i + 1) ? { ...d, habits: [...d.habits, id] } : d))
+
+  it('measures ticks against the weekly target from the day the habit was added', () => {
+    const days = tick(fortnight, 1, [1, 3, 5, 8, 10, 12])
+    const [whole] = habitRates([{ id: 1, weeklyTarget: 3, active: true, since: '2026-01-01' }], days)
+    expect(whole).toEqual({ id: 1, ticks: 6, expected: 6, share: 1 })
+    // Added on the 8th: one week of 3.
+    const [late] = habitRates([{ id: 1, weeklyTarget: 3, active: true, since: '2026-03-08' }], tick(fortnight, 1, [8, 10, 12]))
+    expect(late).toMatchObject({ ticks: 3, expected: 3, share: 1 })
+    // A tick before the habit was added starts the count there instead.
+    expect(habitRates([{ id: 1, weeklyTarget: 7, active: true, since: '2026-03-08' }], tick(fortnight, 1, [1]))[0].expected).toBe(14)
+  })
+
+  it('stops counting an archived habit after its last tick, and has no rate before it existed', () => {
+    const days = tick(fortnight, 1, [1, 7])
+    expect(habitRates([{ id: 1, weeklyTarget: 7, active: false, since: '2026-01-01' }], days)[0]).toMatchObject({ ticks: 2, expected: 7, share: 2 / 7 })
+    expect(habitRates([{ id: 3, weeklyTarget: 7, active: true, since: '2026-04-01' }], days)[0]).toMatchObject({ ticks: 0, expected: 0, share: null })
+  })
+})
+
+describe('statDayOf', () => {
+  const log = (patch: Partial<DailyLog>) => ({ id: 1, date: '2026-03-01', updatedAt: '', createdAt: '', ...patch }) as DailyLog
+  const text = (t: string) => [{ type: 'paragraph', content: [{ type: 'text', text: t, styles: {} }] }]
+
+  it('reads a log and the IMPORTANT items of the day, leaving migrated ones out', () => {
+    const d = statDayOf('2026-03-01', log({ energy: 4, habitsDone: [2], note: [...text('今天 good day'), { type: 'image' }] }), [
+      { status: 'done', body: [{ type: 'image' }] },
+      { status: 'todo' },
+      { status: 'migrated' },
+    ])
+    expect(d).toEqual({
+      day: '2026-03-01',
+      recorded: true,
+      energy: 4,
+      habits: [2],
+      toeflMinutes: 0,
+      themeMinutes: 0,
+      tasksDone: 1,
+      tasksTotal: 2,
+      words: 4,
+      photos: 2,
+    })
+  })
+
+  it('treats a missing or empty log as not recorded', () => {
+    expect(statDayOf('2026-03-02', undefined, [])).toMatchObject({ recorded: false, energy: null, habits: [], words: 0 })
+    expect(statDayOf('2026-03-02', log({ note: text('') }), []).recorded).toBe(false)
   })
 })
 
