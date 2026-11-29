@@ -29,6 +29,7 @@ import { emojiOpens, slashOpens } from './menuTriggers'
 import { MobileBlockButtons } from './MobileBlockButtons'
 import { useNoteContext } from './NoteContext'
 import { PasteUrlMenu, type PasteUrlMenuHandle } from './PasteUrlMenu'
+import { useShareContext } from './ShareContext'
 import { editorDictionary, editorSchema, notionShortcuts, rankItems, slashItems } from './schema'
 import { TemplateBar } from './TemplateBar'
 import { setLeaveTop, titleNavigation } from './titleNavigation'
@@ -86,6 +87,8 @@ export default function BlockEditorInner({
 }: Props) {
   const note = useNoteContext()
   const noteRef = useRef(note)
+  // On a share link's page: files go through the link, and no web previews (they need an account).
+  const share = useShareContext()
   const theme = useResolvedTheme()
   const pasteMenu = useRef<PasteUrlMenuHandle>(null)
   useEffect(() => {
@@ -101,7 +104,8 @@ export default function BlockEditorInner({
     },
     extensions: [notionShortcuts, codeHighlighting, blockSelection(), titleNavigation],
     dropCursor: multiColumnDropCursor,
-    uploadFile: allowUploads ? upload : undefined,
+    uploadFile: allowUploads ? (share?.upload ?? upload) : undefined,
+    resolveFileUrl: share ? async (url) => share.fileUrl(url) : undefined,
     links: {
       // With a mouse a click opens the link, as in Notion. On a touch screen a tap
       // has to place the caret (or a linked line could never be edited); the link
@@ -117,7 +121,7 @@ export default function BlockEditorInner({
     pasteHandler: ({ event, editor, defaultPasteHandler }) => {
       const text = event.clipboardData?.getData('text/plain') ?? ''
       const block = editor.getTextCursorPosition().block
-      if (!isUrl(text) || block.type === 'codeBlock' || !Array.isArray(block.content)) return defaultPasteHandler()
+      if (share || !isUrl(text) || block.type === 'codeBlock' || !Array.isArray(block.content)) return defaultPasteHandler()
       const url = text.trim()
       const { from, to } = editor.prosemirrorState.selection
       // Pasting over selected words links them instead.
@@ -289,7 +293,7 @@ export default function BlockEditorInner({
         <SuggestionMenuController
           triggerCharacter="/"
           shouldOpen={slashOpens}
-          getItems={async (query) => closeIfEmpty(rankItems(slashItems(editor, noteRef.current), query))}
+          getItems={async (query) => closeIfEmpty(rankItems(slashItems(editor, noteRef.current, Boolean(share)), query))}
         />
         <GridSuggestionMenuController
           triggerCharacter=":"

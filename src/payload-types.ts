@@ -83,6 +83,7 @@ export interface Config {
     ideas: Idea;
     'mcp-keys': McpKey;
     'mcp-activity': McpActivity;
+    'page-shares': PageShare;
     users: User;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -107,6 +108,7 @@ export interface Config {
     ideas: IdeasSelect<false> | IdeasSelect<true>;
     'mcp-keys': McpKeysSelect<false> | McpKeysSelect<true>;
     'mcp-activity': McpActivitySelect<false> | McpActivitySelect<true>;
+    'page-shares': PageSharesSelect<false> | PageSharesSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -651,6 +653,39 @@ export interface McpActivity {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "page-shares".
+ */
+export interface PageShare {
+  id: number;
+  page?: (number | null) | NotePage;
+  user?: (number | null) | User;
+  token: string;
+  permission: 'view' | 'edit';
+  label?: string | null;
+  hasPassword?: boolean | null;
+  passwordHash?: string | null;
+  expiresAt?: string | null;
+  revokedAt?: string | null;
+  viewCount?: number | null;
+  lastViewedAt?: string | null;
+  editCount?: number | null;
+  lastEditedAt?: string | null;
+  failedAttempts?: number | null;
+  lockedUntil?: string | null;
+  uploads?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -736,6 +771,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'mcp-activity';
         value: number | McpActivity;
+      } | null)
+    | ({
+        relationTo: 'page-shares';
+        value: number | PageShare;
       } | null)
     | ({
         relationTo: 'users';
@@ -1052,6 +1091,30 @@ export interface McpActivitySelect<T extends boolean = true> {
   snapshotId?: T;
   emptyBefore?: T;
   undoneAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "page-shares_select".
+ */
+export interface PageSharesSelect<T extends boolean = true> {
+  page?: T;
+  user?: T;
+  token?: T;
+  permission?: T;
+  label?: T;
+  hasPassword?: T;
+  passwordHash?: T;
+  expiresAt?: T;
+  revokedAt?: T;
+  viewCount?: T;
+  lastViewedAt?: T;
+  editCount?: T;
+  lastEditedAt?: T;
+  failedAttempts?: T;
+  lockedUntil?: T;
+  uploads?: T;
   updatedAt?: T;
   createdAt?: T;
 }

@@ -14,8 +14,8 @@ export const DEFAULT_IMAGE_SIDE = 1920
 export const DEFAULT_IMAGE_QUALITY = 80
 
 export type ImageInput = {
-  /** Base64, with or without a data: URL prefix. */
-  data: string
+  /** Base64 (with or without a data: URL prefix), or the bytes themselves. */
+  data: string | Buffer
   filename: string
   alt?: string
   /** Longest side in px; smaller images are never enlarged. */
@@ -27,7 +27,7 @@ export type ImageInput = {
 export type StoredImage = { id: number; url: string; width: number; height: number; bytes: number }
 
 export async function storeImage({ payload, user }: Session, input: ImageInput): Promise<StoredImage> {
-  const original = Buffer.from(input.data.replace(/^data:[^,]*,/, ''), 'base64')
+  const original = typeof input.data === 'string' ? Buffer.from(input.data.replace(/^data:[^,]*,/, ''), 'base64') : input.data
   if (!original.length) throw new Error('圖片是空的')
   if (original.length > MAX_IMAGE_BYTES) throw new Error('圖片超過 3 MB，請先縮小再上傳')
   const side = input.maxSide ?? DEFAULT_IMAGE_SIDE

@@ -5,6 +5,7 @@ import {
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
   ClockCounterClockwise,
+  ShareNetwork,
   Copy,
   DotsThree,
   FileHtml,
@@ -45,6 +46,8 @@ type Props = {
   onTrash: () => void
   /** Only for pages with an editor: earlier versions. */
   onHistory?: () => void
+  /** 分享: links that open the page without an account (plain pages only). */
+  onShare?: () => void
   /** Only for pages with an editor: what this page is a template for (null: none). */
   template?: { value: TemplateKind | null; onChange: (value: TemplateKind | null) => void }
 }
@@ -107,6 +110,7 @@ export function PageMenu(props: Props) {
           },
         ]
       : []),
+    ...(props.onShare ? [{ label: '分享…', icon: ShareNetwork, onSelect: run(props.onShare) }] : []),
     { label: '複製連結', icon: LinkSimple, onSelect: run(props.onCopyLink) },
     { label: '建立副本', icon: Copy, onSelect: run(props.onDuplicate) },
     ...(props.onMove

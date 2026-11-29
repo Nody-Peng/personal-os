@@ -30,9 +30,11 @@ type ShrinkOptions = {
   maxSide?: number
   /** Keep transparency: anything but a JPEG becomes PNG (page icons). */
   keepAlpha?: boolean
+  /** Always a JPEG (a screenshot too big to send as PNG). */
+  jpeg?: boolean
 }
 
-async function shrinkImage(file: File, { maxSide = MAX_SIDE, keepAlpha = false }: ShrinkOptions = {}): Promise<File> {
+async function shrinkImage(file: File, { maxSide = MAX_SIDE, keepAlpha = false, jpeg = false }: ShrinkOptions = {}): Promise<File> {
   if (!RESIZABLE.test(file.type) || typeof createImageBitmap !== 'function') return file
   let bitmap: ImageBitmap
   try {
@@ -54,7 +56,7 @@ async function shrinkImage(file: File, { maxSide = MAX_SIDE, keepAlpha = false }
   bitmap.close()
   // JPEG, not WebP: Payload treats WebP as possibly animated and re-encodes it,
   // which would leave the directly uploaded original orphaned in the bucket.
-  const type = file.type === 'image/png' || (keepAlpha && file.type !== 'image/jpeg') ? 'image/png' : 'image/jpeg'
+  const type = !jpeg && (file.type === 'image/png' || (keepAlpha && file.type !== 'image/jpeg')) ? 'image/png' : 'image/jpeg'
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85))
   if (!blob || (blob.size >= file.size && !mustConvert)) return file
   const ext = blob.type === 'image/png' ? 'png' : 'jpg'
@@ -167,6 +169,18 @@ export async function uploadMedia(original: File, options?: ShrinkOptions): Prom
   const scaled = original.type === 'image/png' && !options?.maxSide ? original : await shrinkImage(original, options)
   const file = await optimisePng(scaled)
   return (await uploadToCollection('media', file)).url
+}
+
+/**
+ * A picture pasted on a share link's page goes up in one request of at most
+ * `maxBytes`: scaled like any photo, and a screenshot still too big becomes a JPEG.
+ */
+export async function shrinkForUpload(file: File, maxBytes: number): Promise<File> {
+  if (!file.type.startsWith('image/')) throw new Error('這裡只能貼圖片')
+  const scaled = await shrinkImage(file)
+  const fitted = scaled.size > maxBytes ? await shrinkImage(scaled, { jpeg: true }) : scaled
+  if (fitted.size > maxBytes) throw new Error('圖片太大了，請先縮小再貼')
+  return fitted
 }
 
 /** Shows an error in the notebook's toast (NotebookShell listens). */
