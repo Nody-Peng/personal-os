@@ -5,6 +5,7 @@ import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref
 import { saveDailyLog } from '@/app/(frontend)/actions'
 import { saveMonthNote, saveWeekNote, updateTask } from '@/app/(frontend)/journal-actions'
 import { syncPage, updatePage, type PageSave } from '@/app/(frontend)/notebook-actions'
+import { saveSharedPage, syncSharedPage } from '@/app/(frontend)/share-actions'
 import type { ActionResult } from '@/lib/actionUtils'
 import { mergeBlocks } from '@/lib/blockMerge'
 import type { TemplateKind } from '@/lib/options'
@@ -35,6 +36,8 @@ export type EditorTarget =
   | { kind: 'week'; monday: string }
   | { kind: 'month'; month: string }
   | { kind: 'note'; id: number }
+  /** A notebook page opened through its share link (/s/<token>), by a visitor without an account. */
+  | { kind: 'share'; token: string }
 
 /**
  * Notebook pages save against the content revision the editor has, and report
@@ -52,7 +55,16 @@ function save(target: EditorTarget, blocks: unknown[], baseRev: number | undefin
       return saveMonthNote(target.month, blocks)
     case 'note':
       return updatePage(target.id, baseRev == null ? { content: blocks } : { content: blocks, baseRev })
+    case 'share':
+      return saveSharedPage(target.token, blocks, baseRev)
   }
+}
+
+/** Notebook pages (and shared ones) ask whether they changed elsewhere; other notes don't. */
+function syncer(target: EditorTarget): ((knownRev: number) => ReturnType<typeof syncPage>) | null {
+  if (target.kind === 'note') return (knownRev) => syncPage(target.id, knownRev)
+  if (target.kind === 'share') return (knownRev) => syncSharedPage(target.token, knownRev)
+  return null
 }
 
 function targetKey(target: EditorTarget): string {
@@ -67,6 +79,8 @@ function targetKey(target: EditorTarget): string {
       return `doc:month:${target.month}`
     case 'note':
       return `doc:note:${target.id}`
+    case 'share':
+      return `doc:share:${target.token}`
   }
 }
 
@@ -266,9 +280,10 @@ export function BlockEditor({
 
   // An open page that isn't being typed in picks up changes made elsewhere
   // (another tab, Claude): when it comes back into view and every SYNC_EVERY.
-  const pageId = target.kind === 'note' ? target.id : null
+  const syncable = target.kind === 'note' || target.kind === 'share'
   useEffect(() => {
-    if (pageId == null || startRev == null) return
+    const ask = syncer(targetRef.current)
+    if (!syncable || !ask || startRev == null) return
     if (rev.current != null) rememberRev(key, rev.current)
     let busy = false
     const idle = () => !closed.current && !pending.current && !inFlight.current && !timer.current
@@ -277,7 +292,7 @@ export function BlockEditor({
       busy = true
       try {
         const asked = rev.current
-        const result = await syncPage(pageId, asked)
+        const result = await ask(asked)
         const remote = result.ok ? result.data : undefined
         // Typed meanwhile: that save will meet the change and merge it.
         if (!remote || remote.content === undefined || remote.rev === asked || rev.current !== asked || !idle()) return
@@ -304,7 +319,7 @@ export function BlockEditor({
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
     }
-  }, [pageId, startRev, key])
+  }, [syncable, startRev, key])
 
   useImperativeHandle(
     editorHandle,

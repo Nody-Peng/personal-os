@@ -17,6 +17,7 @@ import { useLeaveGuard, useSaveQueue, type SaveStatus } from '@/lib/useSaveQueue
 import { Backlinks } from './Backlinks'
 import { BoardView } from './board/BoardView'
 import { HistoryDialog } from './HistoryDialog'
+import { ShareDialog } from './ShareDialog'
 import { ItemProperties } from './board/ItemProperties'
 import { IconPicker } from './IconPicker'
 import { useNoteEditorContext, useNotebook } from './NotebookShell'
@@ -78,6 +79,7 @@ export function PageView({ page: serverPage, renderedAt }: { page: PageData; ren
   const [picking, setPicking] = useState(false)
   const [templateFor, setTemplateFor] = useState(page.templateFor)
   const [showHistory, setShowHistory] = useState(false)
+  const [showShare, setShowShare] = useState(false)
   const editor = useRef<EditorHandle>(null)
   const titleEl = useRef<HTMLTextAreaElement>(null)
   const [embedded, setEmbedded] = useState(() => embeddedPageIds(page.content))
@@ -280,8 +282,18 @@ export function PageView({ page: serverPage, renderedAt }: { page: PageData; ren
                 }
           }
           template={page.kind === 'board' ? undefined : { value: templateFor, onChange: changeTemplate }}
+          onShare={
+            page.kind === 'page'
+              ? () => {
+                  // Visitors get what is saved: include the last keystrokes.
+                  void editor.current?.save()
+                  setShowShare(true)
+                }
+              : undefined
+          }
         />
       </header>
+      {showShare && <ShareDialog pageId={id} onClose={() => setShowShare(false)} />}
       {showHistory && (
         <HistoryDialog
           pageId={id}

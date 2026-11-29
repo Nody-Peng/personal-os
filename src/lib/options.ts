@@ -113,3 +113,13 @@ export const MCP_KEY_LEVELS = [
   { value: 'full', label: '完整', hint: '再加上整頁改寫與移到垃圾桶' },
 ] as const
 export type McpKeyLevel = (typeof MCP_KEY_LEVELS)[number]['value']
+
+/** What someone with a page's share link (/s/<token>) may do (lib/pageShares.ts). */
+export const SHARE_PERMISSIONS = [
+  { value: 'view', label: '可檢視', hint: '只能看這一頁' },
+  { value: 'edit', label: '可編輯', hint: '可以改這一頁的內容：打字、改格式、貼圖片；不能改頁名、搬移或刪除，也看不到其他頁' },
+] as const
+export type SharePermission = (typeof SHARE_PERMISSIONS)[number]['value']
+/** Choices for a share link's lifetime in days; null = never expires. */
+export const SHARE_LIFETIMES = [null, 1, 7, 30] as const
+export type ShareLifetime = (typeof SHARE_LIFETIMES)[number]

@@ -132,7 +132,10 @@ export function rankItems<T extends { title: string; aliases?: readonly string[]
 
 const icon = (Icon: typeof Info) => <Icon size={18} />
 
-export function slashItems(editor: NoteEditor, note: NoteEditorContext | null): DefaultReactSuggestionItem[] {
+/** What a share link's visitors can't add: files other than pictures, and web previews (both need an account). */
+const NOT_SHARED = new Set(['video', 'audio', 'file', 'bookmark', 'embed'])
+
+export function slashItems(editor: NoteEditor, note: NoteEditorContext | null, shared = false): DefaultReactSuggestionItem[] {
   const anyEditor = editor as unknown as BlockNoteEditor
   const items: DefaultReactSuggestionItem[] = [
     ...getDefaultReactSlashMenuItems(anyEditor),
@@ -224,8 +227,9 @@ export function slashItems(editor: NoteEditor, note: NoteEditorContext | null): 
     const at = MENU_ORDER.indexOf((item as { key?: string }).key ?? '')
     return at < 0 ? MENU_ORDER.length : at
   }
+  const keyOf = (i: DefaultReactSuggestionItem) => (i as { key?: string }).key ?? ''
   // A board card can't hold sub-pages or boards.
-  const allowed = note?.canHoldPages === false ? items.filter((i) => !['page', 'board'].includes((i as { key?: string }).key ?? '')) : items
+  const allowed = items.filter((i) => !(note?.canHoldPages === false && ['page', 'board'].includes(keyOf(i))) && !(shared && NOT_SHARED.has(keyOf(i))))
   return allowed.map((item, i) => ({ item, i })).sort((a, b) => order(a.item) - order(b.item) || a.i - b.i).map(({ item }) => item)
 }
 

@@ -8,6 +8,7 @@ import { findPages, type PageLinkInfo } from '@/app/(frontend)/notebook-actions'
 import { primePageLink, usePageLink } from '@/lib/pageLinks'
 import { UNTITLED } from '@/lib/notes'
 import { useNoteContext } from '../NoteContext'
+import { useShareContext } from '../ShareContext'
 import { NoteIcon } from '@/components/notebooks/NoteIcon'
 import { isFresh, useClickAway } from './freshBlock'
 
@@ -28,10 +29,25 @@ export const PageLink = createReactBlockSpec(
   {
     render: function PageLinkView({ block, editor }) {
       const ctx = useNoteContext()
+      const share = useShareContext()
       const router = useRouter()
       const { pageId, mode } = block.props
       const local = ctx?.pages.find((p) => p.id === pageId)
-      const remote = usePageLink(pageId, Boolean(local) || pageId <= 0)
+      const remote = usePageLink(pageId, Boolean(local) || Boolean(share) || pageId <= 0)
+
+      // A share link opens this page only: the pages it links to are just titles.
+      if (share) {
+        const linked = share.links.get(pageId)
+        return (
+          <div className="note-pagelink cursor-default" contentEditable={false} title="這一頁沒有分享">
+            <span className="grid size-5 shrink-0 place-items-center text-base leading-none text-muted">
+              {linked ? <NoteIcon icon={linked.icon} fallback={linked.kind === 'board' ? <Kanban size={18} /> : <FileText size={18} />} /> : <FileDashed size={18} />}
+            </span>
+            <span className={`truncate ${linked?.title ? 'text-ink-strong' : 'text-muted'}`}>{linked ? linked.title || UNTITLED : '頁面'}</span>
+            <span className="shrink-0 text-xs text-faint">未分享</span>
+          </div>
+        )
+      }
 
       if (pageId <= 0) {
         if (mode === 'link' && editor.isEditable) {
